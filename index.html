@@ -9,7 +9,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>HLB에너지 월별 운영 대시보드</title>
-<!-- redeploy: v15 데이터소스를 네이티브 구글시트로 전환(즉시 동기화) -->
+<!-- redeploy: v16 보고서 서술항목 재구성(경영정상화/HPS협상경과/리파이낸싱) -->
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
@@ -155,7 +155,7 @@
   <header class="top">
     <div class="ttl">
       <h1>HLB에너지 월별 운영 대시보드</h1>
-      <div class="sub">기준일 <input type="date" id="dashBaseDate" class="inl-date"> &nbsp;|&nbsp; 최근 업데이트일 : <b id="lastUpdate">2026.07.05</b> &nbsp;|&nbsp; 기준월 : <b id="period">2026년 3월~6월</b> &nbsp;|&nbsp; <span style="color:#AEB6C0;font-size:11px;">화면버전 v15 (2026-07-08)</span></div>
+      <div class="sub">기준일 <input type="date" id="dashBaseDate" class="inl-date"> &nbsp;|&nbsp; 최근 업데이트일 : <b id="lastUpdate">2026.07.05</b> &nbsp;|&nbsp; 기준월 : <b id="period">2026년 3월~6월</b> &nbsp;|&nbsp; <span style="color:#AEB6C0;font-size:11px;">화면버전 v16 (2026-07-08)</span></div>
     </div>
     <div class="btns">
       <button class="btn-report" id="reportBtn" title="격주 경영현황 보고서(.docx) 생성">
@@ -211,12 +211,12 @@
     <label for="repWriteDate">작성일</label>
     <input type="date" id="repWriteDate">
     <div class="hint">기준일의 월은 부분 실적(월환산 적용), 그 이전 월은 확정 실적으로 처리됩니다. 시트 데이터가 기준일까지 입력돼 있는지 먼저 확인하세요. 작성일은 보고서 표지에 표기됩니다.</div>
+    <label for="repMgmt">경영정상화</label>
+    <textarea id="repMgmt" placeholder="경영정상화 관련 진행사항"></textarea>
     <label for="repHps">HPS 협상 경과</label>
     <textarea id="repHps" placeholder="협상 일자·주요 쟁점·합의/미합의 사항·다음 단계"></textarea>
-    <label for="repOne">1회성 비용 발생</label>
-    <textarea id="repOne" placeholder="항목·금액·발생 사유·손익 영향"></textarea>
-    <label for="repEtc">기타 특이사항</label>
-    <textarea id="repEtc" placeholder="설비 이슈·인력·규제·안전 등"></textarea>
+    <label for="repRefi">리파이낸싱</label>
+    <textarea id="repRefi" placeholder="차입구조·리파이낸싱 진행현황"></textarea>
     <div class="m-btns">
       <button class="m-cancel" id="repCancel">취소</button>
       <button class="m-make" id="repMake">보고서 생성</button>
@@ -740,9 +740,9 @@ async function makeReport(){
   const baseDate=new Date(dstr+'T00:00:00');
   const wstr=document.getElementById('repWriteDate').value;
   const model=buildReportModel(baseDate);
+  const mgmt=document.getElementById('repMgmt').value.trim();
   const hps=document.getElementById('repHps').value.trim();
-  const one=document.getElementById('repOne').value.trim();
-  const etc=document.getElementById('repEtc').value.trim();
+  const refi=document.getElementById('repRefi').value.trim();
 
   const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,
          AlignmentType,BorderStyle,WidthType,ShadingType,VerticalAlign}=docx;
@@ -821,12 +821,12 @@ async function makeReport(){
     );
   }
   children.push(
-    sectionTitle('3. HPS 협상 경과'),
+    sectionTitle('3. 경영정상화'),
+    noteBox(mgmt,'(기재란 — 경영정상화 관련 진행사항)'),
+    sectionTitle('4. HPS 협상 경과'),
     noteBox(hps,'(기재란 — 협상 일자·주요 쟁점·합의/미합의 사항·다음 단계)'),
-    sectionTitle('4. 1회성 비용 발생'),
-    noteBox(one,'(기재란 — 항목·금액·발생 사유·손익 영향)'),
-    sectionTitle('5. 기타 특이사항'),
-    noteBox(etc,'(기재란 — 설비 이슈·인력·규제·안전 등)')
+    sectionTitle('5. 리파이낸싱'),
+    noteBox(refi,'(기재란 — 차입구조·리파이낸싱 진행현황)')
   );
 
   const doc=new Document({
@@ -877,9 +877,9 @@ function applySchedule(i){
   const s=SCHEDULE[i]; if(!s) return;
   if(s.base)  document.getElementById('repDate').value=s.base;
   if(s.write) document.getElementById('repWriteDate').value=s.write;
+  document.getElementById('repMgmt').value=s.mgmt;
   document.getElementById('repHps').value=s.hps;
-  document.getElementById('repOne').value=s.one;
-  document.getElementById('repEtc').value=s.etc;
+  document.getElementById('repRefi').value=s.refi;
 }
 async function loadSchedule(){
   try{
@@ -893,7 +893,7 @@ async function loadSchedule(){
     const clean=s=>String(s||'').replace(/\r/g,'').replace(/[ \t]+\n/g,'\n').trim(); // CRLF·줄끝 공백 정리(셀 내 줄바꿈 보존)
     SCHEDULE=rows.slice(1).filter(r=>(r[0]||'').trim()).map(r=>({
       label:(r[0]||'').trim(), base:dcell(r[1]), write:dcell(r[2]),
-      hps:clean(r[3]), one:clean(r[4]), etc:clean(r[5])
+      mgmt:clean(r[3]), hps:clean(r[4]), refi:clean(r[5])
     }));
     if(!SCHEDULE.length) return;
     const sel=document.getElementById('repSchedule');

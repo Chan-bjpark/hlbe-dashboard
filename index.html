@@ -9,7 +9,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>HLB에너지 월별 운영 대시보드</title>
-<!-- redeploy: v16 보고서 서술항목 재구성(경영정상화/HPS협상경과/리파이낸싱) -->
+<!-- redeploy: v17 보고서 양식 개편(SUIT 폰트, 목표(~12월), 서술항목 경영정상화/리파이낸싱/기타) -->
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
@@ -155,7 +155,7 @@
   <header class="top">
     <div class="ttl">
       <h1>HLB에너지 월별 운영 대시보드</h1>
-      <div class="sub">기준일 <input type="date" id="dashBaseDate" class="inl-date"> &nbsp;|&nbsp; 최근 업데이트일 : <b id="lastUpdate">2026.07.05</b> &nbsp;|&nbsp; 기준월 : <b id="period">2026년 3월~6월</b> &nbsp;|&nbsp; <span style="color:#AEB6C0;font-size:11px;">화면버전 v16 (2026-07-08)</span></div>
+      <div class="sub">기준일 <input type="date" id="dashBaseDate" class="inl-date"> &nbsp;|&nbsp; 최근 업데이트일 : <b id="lastUpdate">2026.07.05</b> &nbsp;|&nbsp; 기준월 : <b id="period">2026년 3월~6월</b> &nbsp;|&nbsp; <span style="color:#AEB6C0;font-size:11px;">화면버전 v17 (2026-12-03)</span></div>
     </div>
     <div class="btns">
       <button class="btn-report" id="reportBtn" title="격주 경영현황 보고서(.docx) 생성">
@@ -213,10 +213,10 @@
     <div class="hint">기준일의 월은 부분 실적(월환산 적용), 그 이전 월은 확정 실적으로 처리됩니다. 시트 데이터가 기준일까지 입력돼 있는지 먼저 확인하세요. 작성일은 보고서 표지에 표기됩니다.</div>
     <label for="repMgmt">경영정상화</label>
     <textarea id="repMgmt" placeholder="경영정상화 관련 진행사항"></textarea>
-    <label for="repHps">HPS 협상 경과</label>
-    <textarea id="repHps" placeholder="협상 일자·주요 쟁점·합의/미합의 사항·다음 단계"></textarea>
     <label for="repRefi">리파이낸싱</label>
     <textarea id="repRefi" placeholder="차입구조·리파이낸싱 진행현황"></textarea>
+    <label for="repEtc">기타</label>
+    <textarea id="repEtc" placeholder="설비 이슈·안전·규제 등 기타 특이사항"></textarea>
     <div class="m-btns">
       <button class="m-cancel" id="repCancel">취소</button>
       <button class="m-make" id="repMake">보고서 생성</button>
@@ -479,7 +479,7 @@ function renderOpsTable(){
   ];
   let html='<thead><tr><th class="lb">구분</th>';
   show.forEach(i=>{ html+=`<th>${MONTH_COLS[i]}월</th>`; });
-  html+='<th>목표(~9월)</th></tr></thead><tbody>';
+  html+=`<th>${TARGET_LBL}</th></tr></thead><tbody>`;
   for(const r of rows){
     html+=`<tr><td class="lb">${r.label}<span style="font-weight:400;color:var(--txt-sub);font-size:10.5px;"> (${r.unit})</span></td>`;
     show.forEach(i=>{
@@ -659,6 +659,9 @@ async function refresh(){
   }
 }
 
+// 목표 열 표기 (화면 운영표·보고서 공통) — 목표 기간 변경 시 여기만 수정
+const TARGET_LBL='목표(~12월)';
+
 // ═════════════════ 보고서 생성 (.docx) ═════════════════
 const modalBg=document.getElementById('modalBg');
 document.getElementById('reportBtn').addEventListener('click', async ()=>{
@@ -715,7 +718,7 @@ function buildReportModel(baseDate){
   }
   const monLbl=i=>`'${String(y).slice(2)}.${String(MONTH_COLS[i]).padStart(2,'0')}`;
   const header=['구분', ...colIdx.map(monLbl),
-    ...(showPartial?[`${m}/1~${m}/${day}`,'월환산**']:[]), '목표(~9월)'];
+    ...(showPartial?[`${m}/1~${m}/${day}`,'월환산**']:[]), TARGET_LBL];
 
   const rev=[
     row('매출 합계 (백만원)','매출',{f:r1,convert:true,target:TARGETS['매출']}),
@@ -741,13 +744,13 @@ async function makeReport(){
   const wstr=document.getElementById('repWriteDate').value;
   const model=buildReportModel(baseDate);
   const mgmt=document.getElementById('repMgmt').value.trim();
-  const hps=document.getElementById('repHps').value.trim();
+  const etc=document.getElementById('repEtc').value.trim();
   const refi=document.getElementById('repRefi').value.trim();
 
   const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,
          AlignmentType,BorderStyle,WidthType,ShadingType,VerticalAlign}=docx;
 
-  const FONT='맑은 고딕', NAVY='1F3864', GREY='595959';
+  const FONT='SUIT', NAVY='1F3864', GREY='595959';
   const bd={style:BorderStyle.SINGLE,size:4,color:'BFBFBF'};
   const borders={top:bd,bottom:bd,left:bd,right:bd};
   const CW=9354;
@@ -810,23 +813,18 @@ async function makeReport(){
   if(model.showPartial){
     children.push(
       new Paragraph({spacing:{before:60},
-        children:[new TextRun({text:`* ${model.m}/1~${model.m}/${model.day}은 기준일까지의 부분 실적. 목표(~9월)는 '26.09까지 달성해야 하는 월간 목표 수준(시트 목표열).`,size:16,color:GREY,font:FONT})]}),
+        children:[new TextRun({text:`* ${model.m}/1~${model.m}/${model.day}은 기준일까지의 부분 실적. ${TARGET_LBL}는 시트 목표열 기준 월간 목표 수준.`,size:16,color:GREY,font:FONT})]}),
       new Paragraph({spacing:{before:20},
         children:[new TextRun({text:`** 월환산 = 기준일까지 실적 ÷ 경과일수(${model.day}일) × 당월 총일수(${daysInMonth(model.y,model.m)}일). 매출·스팀판매량에만 적용(추정치).`,size:16,color:GREY,font:FONT})]})
-    );
-  }else{
-    children.push(
-      new Paragraph({spacing:{before:60},
-        children:[new TextRun({text:`* 본 보고는 ${model.m}월 마감 확정 실적 기준. 목표(~9월)는 '26.09까지 달성해야 하는 월간 목표 수준(시트 목표열).`,size:16,color:GREY,font:FONT})]})
     );
   }
   children.push(
     sectionTitle('3. 경영정상화'),
     noteBox(mgmt,'(기재란 — 경영정상화 관련 진행사항)'),
-    sectionTitle('4. HPS 협상 경과'),
-    noteBox(hps,'(기재란 — 협상 일자·주요 쟁점·합의/미합의 사항·다음 단계)'),
-    sectionTitle('5. 리파이낸싱'),
-    noteBox(refi,'(기재란 — 차입구조·리파이낸싱 진행현황)')
+    sectionTitle('4. 리파이낸싱'),
+    noteBox(refi,'(기재란 — 차입구조·리파이낸싱 진행현황)'),
+    sectionTitle('5. 기타'),
+    noteBox(etc,'(기재란 — 설비 이슈·안전·규제 등 기타 특이사항)')
   );
 
   const doc=new Document({
@@ -878,7 +876,7 @@ function applySchedule(i){
   if(s.base)  document.getElementById('repDate').value=s.base;
   if(s.write) document.getElementById('repWriteDate').value=s.write;
   document.getElementById('repMgmt').value=s.mgmt;
-  document.getElementById('repHps').value=s.hps;
+  document.getElementById('repEtc').value=s.etc;
   document.getElementById('repRefi').value=s.refi;
 }
 async function loadSchedule(){
@@ -893,7 +891,7 @@ async function loadSchedule(){
     const clean=s=>String(s||'').replace(/\r/g,'').replace(/[ \t]+\n/g,'\n').trim(); // CRLF·줄끝 공백 정리(셀 내 줄바꿈 보존)
     SCHEDULE=rows.slice(1).filter(r=>(r[0]||'').trim()).map(r=>({
       label:(r[0]||'').trim(), base:dcell(r[1]), write:dcell(r[2]),
-      mgmt:clean(r[3]), hps:clean(r[4]), refi:clean(r[5])
+      mgmt:clean(r[3]), hps:clean(r[4]), refi:clean(r[5]), etc:clean(r[6])
     }));
     if(!SCHEDULE.length) return;
     const sel=document.getElementById('repSchedule');

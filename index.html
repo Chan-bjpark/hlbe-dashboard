@@ -9,7 +9,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>HLB에너지 월별 운영 대시보드</title>
-<!-- redeploy: v18.2 가로스크롤 시 좌·우 Y축 고정 / v18.1 월 열 인식 오류 수정(gviz 머리글 누락 대응: 순차 인식) / v18 월 열 자동인식('26.12~'27.xx), 그래프·표 8개월 표시+가로스크롤, 목표 라벨을 그래프 밖(제목 우측)으로 이동 -->
+<!-- redeploy: v18.3 보고서 최근 5개월 실적·목표 표기 단순화·보고일정 '27년까지 / v18.2 가로스크롤 시 좌·우 Y축 고정 / v18.1 월 열 인식 오류 수정(gviz 머리글 누락 대응: 순차 인식) / v18 월 열 자동인식('26.12~'27.xx), 그래프·표 8개월 표시+가로스크롤, 목표 라벨을 그래프 밖(제목 우측)으로 이동 -->
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
@@ -167,7 +167,7 @@
   <header class="top">
     <div class="ttl">
       <h1>HLB에너지 월별 운영 대시보드</h1>
-      <div class="sub">기준일 <input type="date" id="dashBaseDate" class="inl-date"> &nbsp;|&nbsp; 최근 업데이트일 : <b id="lastUpdate">2026.07.05</b> &nbsp;|&nbsp; 기준월 : <b id="period">2026년 3월~6월</b> &nbsp;|&nbsp; <span style="color:#AEB6C0;font-size:11px;">화면버전 v18.2 (2026-12-21)</span></div>
+      <div class="sub">기준일 <input type="date" id="dashBaseDate" class="inl-date"> &nbsp;|&nbsp; 최근 업데이트일 : <b id="lastUpdate">2026.07.05</b> &nbsp;|&nbsp; 기준월 : <b id="period">2026년 3월~6월</b> &nbsp;|&nbsp; <span style="color:#AEB6C0;font-size:11px;">화면버전 v18.3 (2026-12-21)</span></div>
     </div>
     <div class="btns">
       <button class="btn-report" id="reportBtn" title="격주 경영현황 보고서(.docx) 생성">
@@ -794,7 +794,8 @@ async function refresh(){
 }
 
 // 목표 열 표기 (화면 운영표·보고서 공통) — 목표 기간 변경 시 여기만 수정
-const TARGET_LBL='목표(~12월)';
+const TARGET_LBL='목표';
+const REPORT_MONTHS=5;   // 보고서 표에 표시할 확정 실적 개월수
 
 // ═════════════════ 보고서 생성 (.docx) ═════════════════
 const modalBg=document.getElementById('modalBg');
@@ -831,10 +832,10 @@ function buildReportModel(baseDate){
 
   let colIdx, showPartial;
   if(isEnd){
-    colIdx=MONTHS.map((_,i)=>i).filter(i=>kOf(i)<=key && hasData(i)).slice(-4); // 기준월 포함 확정
+    colIdx=MONTHS.map((_,i)=>i).filter(i=>kOf(i)<=key && hasData(i)).slice(-REPORT_MONTHS); // 기준월 포함 최근 5개월 확정
     showPartial=false;
   }else{
-    colIdx=MONTHS.map((_,i)=>i).filter(i=>kOf(i)<key && hasData(i)).slice(-3);  // 이전 확정월
+    colIdx=MONTHS.map((_,i)=>i).filter(i=>kOf(i)<key && hasData(i)).slice(-REPORT_MONTHS);  // 직전 5개월 확정
     showPartial=hasData(pi);
   }
 
@@ -890,16 +891,18 @@ async function makeReport(){
   const borders={top:bd,bottom:bd,left:bd,right:bd};
   const CW=9354;
   const nCols=model.header.length;
-  const labW=2154, numW=Math.floor((CW-labW)/(nCols-1));
+  const wide=nCols>7;                       // 중간보고(5개월+부분+월환산+목표) → 열 좁힘
+  const labW=wide?1900:2154, numW=Math.floor((CW-labW)/(nCols-1));
+  const FS=wide?16:18, MAR=wide?50:100;     // 글자 8pt/9pt, 셀 좌우여백
   const COLS=[labW,...Array(nCols-2).fill(numW)];
   COLS.push(CW-COLS.reduce((a,b)=>a+b,0));
 
-  function cell(text,{fill,bold=false,color='000000',align=AlignmentType.RIGHT,width,size=18}={}){
+  function cell(text,{fill,bold=false,color='000000',align=AlignmentType.RIGHT,width,size=FS}={}){
     return new TableCell({
       borders,width:{size:width,type:WidthType.DXA},
       shading:fill?{fill,type:ShadingType.CLEAR}:undefined,
       verticalAlign:VerticalAlign.CENTER,
-      margins:{top:40,bottom:40,left:100,right:100},
+      margins:{top:40,bottom:40,left:MAR,right:MAR},
       children:[new Paragraph({alignment:align,children:[new TextRun({text,bold,color,size,font:FONT})]})]
     });
   }
@@ -1010,6 +1013,7 @@ function applySchedule(i){
   const s=SCHEDULE[i]; if(!s) return;
   if(s.base)  document.getElementById('repDate').value=s.base;
   if(s.write) document.getElementById('repWriteDate').value=s.write;
+  else { const d=new Date(); document.getElementById('repWriteDate').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }   // 보고날짜 미기재 → 오늘
   document.getElementById('repMgmt').value=s.mgmt;
   document.getElementById('repEtc').value=s.etc;
   document.getElementById('repRefi').value=s.refi;

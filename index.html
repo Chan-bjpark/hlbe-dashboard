@@ -9,7 +9,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>HLB에너지 월별 운영 대시보드</title>
-<!-- redeploy: v18.1 월 열 인식 오류 수정(gviz 머리글 누락 대응: 순차 인식) / v18 월 열 자동인식('26.12~'27.xx), 그래프·표 8개월 표시+가로스크롤, 목표 라벨을 그래프 밖(제목 우측)으로 이동 -->
+<!-- redeploy: v18.2 가로스크롤 시 좌·우 Y축 고정 / v18.1 월 열 인식 오류 수정(gviz 머리글 누락 대응: 순차 인식) / v18 월 열 자동인식('26.12~'27.xx), 그래프·표 8개월 표시+가로스크롤, 목표 라벨을 그래프 밖(제목 우측)으로 이동 -->
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
@@ -83,6 +83,11 @@
   .chart-box{position:relative; width:100%;}
   /* 그래프 가로 스크롤 (8개월 초과 시) */
   .chart-scroll{overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch;}
+  /* 스크롤 시 Y축 고정: 차트의 좌·우 축 영역을 복사해 덮는 고정 캔버스 */
+  .chart-wrap{position:relative;}
+  .chart-wrap canvas.axis-l, .chart-wrap canvas.axis-r{position:absolute; top:0; display:none; pointer-events:none; z-index:2; background:#fff;}
+  .chart-wrap canvas.axis-l{left:0; box-shadow:3px 0 4px -3px rgba(30,42,56,.28);}
+  .chart-wrap canvas.axis-r{right:0; box-shadow:-3px 0 4px -3px rgba(30,42,56,.28);}
   .chart-scroll::-webkit-scrollbar, .tbl-scroll::-webkit-scrollbar{height:6px;}
   .chart-scroll::-webkit-scrollbar-thumb, .tbl-scroll::-webkit-scrollbar-thumb{background:#C7D0DC; border-radius:3px;}
   /* 목표 라벨 배지 (그래프 밖, 제목 우측) */
@@ -162,7 +167,7 @@
   <header class="top">
     <div class="ttl">
       <h1>HLB에너지 월별 운영 대시보드</h1>
-      <div class="sub">기준일 <input type="date" id="dashBaseDate" class="inl-date"> &nbsp;|&nbsp; 최근 업데이트일 : <b id="lastUpdate">2026.07.05</b> &nbsp;|&nbsp; 기준월 : <b id="period">2026년 3월~6월</b> &nbsp;|&nbsp; <span style="color:#AEB6C0;font-size:11px;">화면버전 v18.1 (2026-12-21)</span></div>
+      <div class="sub">기준일 <input type="date" id="dashBaseDate" class="inl-date"> &nbsp;|&nbsp; 최근 업데이트일 : <b id="lastUpdate">2026.07.05</b> &nbsp;|&nbsp; 기준월 : <b id="period">2026년 3월~6월</b> &nbsp;|&nbsp; <span style="color:#AEB6C0;font-size:11px;">화면버전 v18.2 (2026-12-21)</span></div>
     </div>
     <div class="btns">
       <button class="btn-report" id="reportBtn" title="격주 경영현황 보고서(.docx) 생성">
@@ -180,21 +185,21 @@
   <!-- 1. 매출현황 -->
   <section class="card">
     <h2><span class="no">1</span> 매출현황 <span class="tg-badge"><i></i><span id="tgRevBadge">목표 1,144</span></span></h2>
-    <div class="chart-scroll"><div class="chart-box h-rev"><canvas id="chartRev"></canvas></div></div>
+    <div class="chart-wrap"><div class="chart-scroll"><div class="chart-box h-rev"><canvas id="chartRev"></canvas></div></div><canvas class="axis-l"></canvas><canvas class="axis-r"></canvas></div>
     <div class="note">단기목표 <span class="tg" id="tgRev">월 매출 1,029백만원</span> (점선 기준선)<span id="projNoteRev"></span></div>
   </section>
 
   <!-- 2. 가동지표 -->
   <section class="card">
     <h2><span class="no">2</span> 가동지표 <span class="tg-badge"><i></i><span id="tgOpsBadge">목표 15.0만원</span></span></h2>
-    <div class="chart-scroll"><div class="chart-box h-std"><canvas id="chartOps"></canvas></div></div>
+    <div class="chart-wrap"><div class="chart-scroll"><div class="chart-box h-std"><canvas id="chartOps"></canvas></div></div><canvas class="axis-l"></canvas><canvas class="axis-r"></canvas></div>
     <div class="note">단기목표 <span class="tg" id="tgOps">폐기물소각단가 15만원</span> (점선 기준선)</div>
   </section>
 
   <!-- 3. 스팀지표 -->
   <section class="card">
     <h2><span class="no">3</span> 스팀지표 <span class="tg-badge"><i></i><span id="tgStmBadge">목표 25.0 ton/h</span></span></h2>
-    <div class="chart-scroll"><div class="chart-box h-std"><canvas id="chartStm"></canvas></div></div>
+    <div class="chart-wrap"><div class="chart-scroll"><div class="chart-box h-std"><canvas id="chartStm"></canvas></div></div><canvas class="axis-l"></canvas><canvas class="axis-r"></canvas></div>
     <div class="note">단기목표 <span class="tg" id="tgStm">시간당 생산량 23 ton/h</span> (점선 기준선)<span id="projNoteStm"></span></div>
   </section>
 
@@ -233,6 +238,30 @@
 
 <script>
 Chart.register(ChartDataLabels);
+// ── 가로 스크롤 시 Y축 고정: 그릴 때마다 좌(y)·우(y1) 축 영역을 고정 캔버스로 복사 ──
+const stickyAxes={
+  id:'stickyAxes',
+  afterRender(chart){   // 모든 플러그인(축 단위 등) 그리기가 끝난 뒤 복사
+    const wrap=chart.canvas.closest('.chart-wrap'); if(!wrap) return;
+    const sc=wrap.querySelector('.chart-scroll');
+    const scrollable=sc.scrollWidth>sc.clientWidth+1;
+    const a=chart.chartArea, xb=chart.scales.x ? chart.scales.x.bottom : a.bottom;
+    const dpr=chart.currentDevicePixelRatio||1;
+    const copy=(cv,sx,sw,show)=>{
+      if(!cv) return;
+      if(!show || sw<=0){ cv.style.display='none'; return; }
+      cv.style.display='block';
+      cv.width=Math.round(sw*dpr); cv.height=Math.round(xb*dpr);
+      cv.style.width=sw+'px'; cv.style.height=xb+'px';
+      const c=cv.getContext('2d');
+      c.fillStyle='#fff'; c.fillRect(0,0,cv.width,cv.height);
+      c.drawImage(chart.canvas, Math.round(sx*dpr),0,cv.width,cv.height, 0,0,cv.width,cv.height);
+    };
+    copy(wrap.querySelector('.axis-l'), 0, a.left, scrollable);
+    copy(wrap.querySelector('.axis-r'), a.right, chart.width-a.right, scrollable && !!chart.scales.y1);
+  }
+};
+Chart.register(stickyAxes);
 Chart.defaults.color = '#33415A';           // 축·범례 글자 진하게(가독성)
 Chart.defaults.borderColor = '#E1E7EF';
 
@@ -511,8 +540,9 @@ function axisUnit(leftText,rightText){
       const ctx=chart.ctx, a=chart.chartArea;
       ctx.save();
       ctx.font='600 9px "맑은 고딕",sans-serif'; ctx.fillStyle='#6B7686'; ctx.textBaseline='alphabetic';
-      if(leftText){ ctx.textAlign='left';  ctx.fillText(leftText,  a.left,  a.top-5); }
-      if(rightText){ ctx.textAlign='right'; ctx.fillText(rightText, a.right, a.top-5); }
+      // 축 단위를 축 영역 안쪽에 표기 → 가로 스크롤 시 고정 축과 함께 표시
+      if(leftText){ ctx.textAlign='right'; ctx.fillText(leftText,  a.left-3,  a.top-5); }
+      if(rightText){ ctx.textAlign='left'; ctx.fillText(rightText, a.right+3, a.top-5); }
       ctx.restore();
     }
   };
@@ -706,8 +736,21 @@ function render(){
              targetLine(()=>TARGETS['시간당생산량'],'','y1')]   // 라벨은 제목 우측 배지(#tgStmBadge)로 이동 — 마지막달 수치 가림 방지
   });
 
+  fitChartWidths(cidx.length);
   renderOpsTable();
   scrollToLatest();
+}
+
+// 고정 축을 뺀 화면 폭에 정확히 8개월이 보이도록 그래프 폭 미세조정
+function fitChartWidths(n){
+  if(n<=VISIBLE_MONTHS) return;
+  Object.values(charts).forEach(ch=>{
+    const wrap=ch.canvas.closest('.chart-wrap'); if(!wrap) return;
+    const sc=wrap.querySelector('.chart-scroll'), box=sc.querySelector('.chart-box');
+    const a=ch.chartArea, L=a.left, Rw=ch.width-a.right;
+    const target=Math.round(L+Rw+n*(sc.clientWidth-L-Rw)/VISIBLE_MONTHS);
+    if(Math.abs(target-box.offsetWidth)>2){ box.style.width=target+'px'; ch.resize(); }
+  });
 }
 
 // 화면 폭 변경 시 그래프 폭 재계산 (세로 스크롤로 인한 높이 변화는 무시)
